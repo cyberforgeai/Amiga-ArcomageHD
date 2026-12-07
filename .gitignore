@@ -1,0 +1,8 @@
+upstream/
+.tools/
+build/
+dist/
+__pycache__/
+*.o
+*.asm
+*.log
