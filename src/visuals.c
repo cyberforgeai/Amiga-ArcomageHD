@@ -7,7 +7,7 @@
 #define FACE_PLANE_BYTES (12UL*CARD_H)
 #define FACE_BYTES (FACE_PLANE_BYTES*SCREEN_DEPTH)
 #define BACKGROUND_BYTES (40960UL*SCREEN_DEPTH)
-static UBYTE *faces,*cardback,*background;
+static UBYTE *faces,*dim_faces,*cardback,*background;
 static struct BitMap *cardstage,*red,*blue,*body,*wall;
 static UBYTE *redmask,*bluemask,*wallmask;
 
@@ -33,10 +33,11 @@ static int load_bitmap(const char *name,struct BitMap **out,int w,int h,UBYTE **
 }
 int visuals_init(void) {
     faces=load_fast("Cards2.bin",FACE_BYTES*102);
+    dim_faces=load_fast("CardsDim2.bin",FACE_BYTES*102);
     cardback=load_fast("CardBack2.bin",FACE_BYTES);
     background=load_fast("Background2.bin",BACKGROUND_BYTES);
     cardstage=AllocBitMap(CARD_W,CARD_H,SCREEN_DEPTH,BMF_CLEAR,0);
-    return faces&&cardback&&background&&cardstage&&
+    return faces&&dim_faces&&cardback&&background&&cardstage&&
         load_bitmap("TowerRed2.bin",&red,96,132,&redmask)&&
         load_bitmap("TowerBlue2.bin",&blue,96,132,&bluemask)&&
         load_bitmap("TowerBody2.bin",&body,64,144,0)&&
@@ -54,10 +55,16 @@ void visuals_background_rows(struct RastPort *rp,int first,int rows) {
     }
 }
 void visuals_card(struct RastPort *rp,int id,int x,int y) {
-    visuals_prepare_card(id);visuals_blit_card(rp,x,y);
+    visuals_card_state(rp,id,x,y,0);
+}
+void visuals_card_state(struct RastPort *rp,int id,int x,int y,int dimmed) {
+    visuals_prepare_card_state(id,dimmed);visuals_blit_card(rp,x,y);
 }
 void visuals_prepare_card(int id) {
-    int p;UBYTE *source=id<0?cardback:faces+id*FACE_BYTES;
+    visuals_prepare_card_state(id,0);
+}
+void visuals_prepare_card_state(int id,int dimmed) {
+    int p;UBYTE *source=id<0?cardback:(dimmed?dim_faces:faces)+id*FACE_BYTES;
     WaitBlit();for(p=0;p<SCREEN_DEPTH;++p)CopyMem(source+p*FACE_PLANE_BYTES,cardstage->Planes[p],FACE_PLANE_BYTES);
 }
 void visuals_blit_card(struct RastPort *rp,int x,int y) {
@@ -76,6 +83,7 @@ void visuals_wall(struct RastPort *rp,int value,int x,int baseline) {
 void visuals_close(void) {
     WaitBlit();
     if(faces)FreeMem(faces,FACE_BYTES*102);if(cardback)FreeMem(cardback,FACE_BYTES);
+    if(dim_faces)FreeMem(dim_faces,FACE_BYTES*102);
     if(background)FreeMem(background,BACKGROUND_BYTES);
     if(cardstage)FreeBitMap(cardstage);if(red)FreeBitMap(red);if(blue)FreeBitMap(blue);if(body)FreeBitMap(body);if(wall)FreeBitMap(wall);
     if(redmask)FreeMem(redmask,1584);if(bluemask)FreeMem(bluemask,1584);if(wallmask)FreeMem(wallmask,672);

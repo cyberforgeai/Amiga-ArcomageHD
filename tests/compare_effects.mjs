@@ -9,7 +9,8 @@ for(let id=0;id<102;id++)for(let s=0;s<64;s++) {
  let p={},o={};fields.forEach((f,j)=>{p[f]=values[(s+j)%8];o[f]=values[(Math.floor(s/8)+j*3)%8]});
  ctx.cards[id].effect(p,o);expected.push([...fields.map(f=>p[f]),...fields.map(f=>o[f])].join(' '));
 }
-let actual=fs.readFileSync('build/effects.txt','utf8').trim().split(/\r?\n/);
+const actualPath=process.argv[2]||'build/effects.txt';
+let actual=fs.readFileSync(actualPath,'utf8').trim().split(/\r?\n/);
 if(expected.length!==actual.length)throw Error('Incorrect vector count');
 expected.forEach((x,i)=>{if(x!==actual[i].trim())throw Error(`Card ${Math.floor(i/64)}, case ${i%64}: ${x} != ${actual[i]}`)});
 console.log(`PASS: ${expected.length} effect vectors match all 102 original TypeScript cards`);

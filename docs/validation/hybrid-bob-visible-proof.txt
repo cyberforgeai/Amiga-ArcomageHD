@@ -1,0 +1,10 @@
+MODE id=000a9004 interlaced=0 pixel_ns=35 renderer=SPRITE2 hybrid
+bitplane fetch overlaps sprite 2/3 DMA slots; using BOBs
+SCREEN 640x512 depth8 256-colour cards 96x170; renderer=BOB
+AUDIO opened audio.device
+MEM chip_free=722800 fast_free=122696248
+BOB VISUAL PROOF holding midpoint for ten seconds
+BOB frames=21 depth=8 swaps=22 elapsed_ticks=654 max_frame_ticks=577
+MOVE seq=1 actor=0 card=43 discard=0 hash=0e47faa2
+PERF render_calls=2 render_ticks=70
+EXIT clean

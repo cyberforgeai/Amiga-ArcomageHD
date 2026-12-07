@@ -1,0 +1,1 @@
+PASS: exact-price deductions for all resources, 100 completed AI games, deterministic state roundtrips, stale-command rejection, Prism, Lodestone and draw result

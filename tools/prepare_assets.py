@@ -33,7 +33,11 @@ def main():
         target=out/(src.stem+'.8svx')
         target.write_bytes(b'FORM'+struct.pack('>I',len(body))+body)
         manifest['sounds'].append({'file':target.name,'samples':len(pcm),'rate':22050,'source_sha256':hashlib.sha256(src.read_bytes()).hexdigest(),'sha256':hashlib.sha256(target.read_bytes()).hexdigest()})
-    manifest['screen']={'width':640,'height':512,'depth':8,'mode':'DBLPAL High Res No Flicker','display_id':'0x000A9004','interlaced':False,'renderer':'double-buffered BOB','card_width':96,'card_height':170}
+    manifest['screen']={'width':640,'height':512,'depth':8,'mode':'DBLPAL High Res No Flicker','display_id':'0x000A9004','interlaced':False,'renderer':'BOB fallback when bitplane fetch overlaps sprite DMA; hybrid in suitable modes','card_width':96,'card_height':170}
+    manifest['motion']={'sprite_channels':[2,3],'source_width':48,'source_height':170,'output_width':96,'output_height':170,'visible_colours':15,'palette_bank':0,'steps':30,'easing':'smoothstep','stopped_colours':256}
+    manifest['motion']['minimum_ddfstrt']='0x0024'
+    manifest['motion']['connected_dblpal_renderer']='BOB'
+    manifest['unaffordable_faces']='CardsDim2.bin'
     manifest['visuals']=[{'file':p.name,'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(out.glob('*2.bin'))]
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
     print('Converted original scene, 102 complete card faces and %d uncompressed mono 22050 Hz 8SVX sounds'%len(manifest['sounds']))

@@ -22,6 +22,7 @@
 #include "audio.h"
 #include "visuals.h"
 #include "presenter.h"
+#include "card_motion.h"
 #include "palette.h"
 
 struct IntuitionBase *IntuitionBase;
@@ -36,6 +37,8 @@ static int selected=0, discard_mode=0, quit=0, hotseat=0;
 static const char *notice="Left click: play   Right click / D: discard   Esc: quit";
 static FILE *logfile;
 static int bob_ok,bob_failed;
+static int use_bobs,sprite_ready,sprite_ok,sprite_failed,sprite_active;
+static int sprite_proof;
 static int hidden_slot=-1,shown_tower[2]={-1,-1};
 static ULONG render_ticks,render_calls;
 static ULONG ticks_now(void) {struct DateStamp t;DateStamp(&t);return ((ULONG)t.ds_Days*1440UL+t.ds_Minute)*3000UL+t.ds_Tick;}
@@ -54,9 +57,14 @@ static void clear_felt(struct RastPort *target,int x,int y,int w,int h,int world
 }
 static int who_view(void) {return hotseat?game.turn:0;}
 static int card_x(int slot) {return (640-(game.count[who_view()]*104-8))/2+104*slot;}
-static void paint_card(int id,int x,int y,int picked,int face) {
+static int affordable(int actor,int id) {return game.p[actor].v[BRICKS+cards[id].type]>=cards[id].cost;}
+static void paint_card(int id,int x,int y,int picked,int face,int dimmed) {
     if(picked){rect(x-2,y-2,CARD_W+4,CARD_H+4,7);}
-    visuals_card(&rp,face?id:-1,x,y);
+    visuals_card_state(&rp,face?id:-1,x,y,dimmed);
+}
+static void paint_hand_card(int slot,int picked) {
+    int actor=who_view(),id=game.hand[actor][slot];
+    paint_card(id,card_x(slot),HAND_Y-(picked?6:0),picked,1,!affordable(actor,id));
 }
 static void draw_player(int a,int x,const char *name) {
     char b[40];Person *p=&game.p[a];int i,y,tower_x=a?436:108,wall_x=a?396:212;
@@ -78,7 +86,7 @@ static void render_into(int scene,int hand,int publish) {
     visuals_background_rows(&rp,first,rows);
     if(scene) {
         draw_player(0,10,hotseat?"PLAYER 1":"CYBERIAN");draw_player(1,548,hotseat?"PLAYER 2":"OPPONENT");
-        if(game.last_card>=0)paint_card(game.last_card,272,90,0,1);
+        if(game.last_card>=0)paint_card(game.last_card,272,90,0,1,0);
         rect(0,0,640,22,8);text(12,15,7,"ARCOMAGE HD");
         sprintf(b,"%s   TURN %lu   Tower 50 / Resources 100",hotseat?"HOTSEAT":"VS CPU",(unsigned long)game.sequence);text(216,15,1,b);
         if(game.forced_discard||discard_mode){rect(166,28,308,22,8);text(176,43,7,game.forced_discard?"DISCARD ONE, THEN PLAY AGAIN":"DISCARD MODE: choose a card");}
@@ -86,7 +94,7 @@ static void render_into(int scene,int hand,int publish) {
     }
     if(selected>=game.count[who])selected=0;
     if(hand) {
-        for(i=0;i<game.count[who];++i)if(i!=hidden_slot)paint_card(game.hand[who][i],card_x(i),HAND_Y-(i==selected?6:0),i==selected,1);
+        for(i=0;i<game.count[who];++i)if(i!=hidden_slot)paint_hand_card(i,i==selected);
         rect(0,497,640,15,8);text(12,508,1,notice);
     }
     if(publish&&!presenter_show(0,first,SCREEN_W,rows)){logline("FAIL screen buffer change");quit=1;}
@@ -100,14 +108,14 @@ static void hover_card(int next) {
     clear_felt(&rp,card_x(previous)-2,HAND_Y-8,CARD_W+4,CARD_H+10,HAND_Y-8);
     clear_felt(&rp,card_x(next)-2,HAND_Y-8,CARD_W+4,CARD_H+10,HAND_Y-8);
     selected=next;
-    paint_card(game.hand[who_view()][previous],card_x(previous),HAND_Y,0,1);
-    paint_card(game.hand[who_view()][next],card_x(next),HAND_Y-6,1,1);
+    paint_hand_card(previous,0);
+    paint_hand_card(next,1);
     left=card_x(previous)<card_x(next)?card_x(previous):card_x(next);
     right=card_x(previous)>card_x(next)?card_x(previous):card_x(next);
     if(!presenter_show(left-2,HAND_Y-8,right-left+CARD_W+4,CARD_H+10)){quit=1;logline("FAIL hover buffer change");}
 }
-static void animate_card(int id,int slot,int actor) {
-    int i,index,x0,y0,x,y,oldx[2]={0,0},oldy[2]={0,0},valid[2]={0,0},frames=0;
+static void animate_card_bob(int id,int slot,int actor) {
+    int i,index,x0,y0,x,y,oldx[3]={0,0,0},oldy[3]={0,0,0},valid[3]={0,0,0},frames=0;
     int bx,by,bw,bh,left,right,bottom;
     char debug[100];
     struct RastPort cache_rp;
@@ -124,7 +132,7 @@ static void animate_card(int id,int slot,int actor) {
         InitRastPort(&cache_rp);cache_rp.BitMap=bob_base;
         clear_felt(&cache_rp,x0-bx-2,y0-by-2,CARD_W+4,CARD_H+4,y0-2);WaitBlit();
     }
-    visuals_prepare_card(actor==who_view()?id:-1);
+    visuals_prepare_card_state(actor==who_view()?id:-1,actor==who_view()&&!affordable(actor,id));
     for(i=0;i<=20&&!quit;++i) {
         _chkabort();if(quit)break;
         index=presenter_back_index();
@@ -136,6 +144,10 @@ static void animate_card(int id,int slot,int actor) {
         x=x0+(272-x0)*i/20;y=y0+(90-y0)*i/20;
         visuals_blit_card(&rp,x,y);oldx[index]=x;oldy[index]=y;valid[index]=1;
         if(!presenter_show(0,0,SCREEN_W,SCREEN_H)){++bob_failed;quit=1;break;}
+        if(sprite_proof&&i==10){
+            int hold;presenter_wait_display();logline("BOB VISUAL PROOF holding midpoint for ten seconds");
+            for(hold=0;hold<500&&!quit;++hold){_chkabort();WaitTOF();}
+        }
         stamp=ticks_now();
         if(!frames)first_tick=stamp;else {dt=stamp-last_tick;if(dt>max_frame)max_frame=dt;}
         last_tick=stamp;
@@ -144,13 +156,67 @@ static void animate_card(int id,int slot,int actor) {
     if(frames==21)++bob_ok;
     sprintf(debug,"BOB frames=%d depth=%d swaps=%lu elapsed_ticks=%lu max_frame_ticks=%lu",frames,SCREEN_DEPTH,presenter_swaps(),last_tick-first_tick,max_frame);logline(debug);
 }
+static int animate_card_sprite(int id,int slot,int actor) {
+    enum {STEPS=30};
+    int i,x0=actor==who_view()?card_x(slot):272;
+    int y0=actor==who_view()?HAND_Y-(slot==selected?6:0):28;
+    int t,eased;
+    ULONG first=0,last=0,stamp,dt,max_frame=0;char debug[140];
+    if(!card_motion_start(actor==who_view()?id:-1,actor==who_view()&&!affordable(actor,id),x0,y0)){
+        ++sprite_failed;logline("SPRITE2 allocation failed; BOB fallback");return 0;
+    }
+    sprite_active=1;
+    sprintf(debug,"SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=%lu",AvailMem(MEMF_CHIP));logline(debug);
+    if(actor==who_view()){
+        presenter_begin(&rp,1);
+        clear_felt(&rp,x0-2,y0-2,CARD_W+4,CARD_H+4,y0-2);
+        if(!presenter_show(x0-2,y0-2,CARD_W+4,CARD_H+4)){quit=1;return 0;}
+        presenter_wait_display();
+    }
+    for(i=0;i<=STEPS&&!quit;++i){
+        _chkabort();if(quit)break;
+        /* Update immediately after vertical blank. Integer smoothstep gives
+           zero velocity at both ends without an FPU or per-frame rendering. */
+        WaitTOF();t=i*1024/STEPS;eased=t*t*(3072-2*t)/(1024*1024);
+        card_motion_move(x0+(272-x0)*eased/1024,y0+(90-y0)*eased/1024);
+        if(sprite_proof&&i==STEPS/2){
+            int hold;
+            card_motion_debug();
+            logline("SPRITE2 VISUAL PROOF holding midpoint for ten seconds");
+            for(hold=0;hold<500&&!quit;++hold){_chkabort();WaitTOF();}
+        }
+        stamp=ticks_now();if(!i)first=stamp;else{dt=stamp-last;if(dt>max_frame)max_frame=dt;}last=stamp;
+    }
+    sprintf(debug,"SPRITE2 frames=%d channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=%lu max_frame_ticks=%lu",i,last-first,max_frame);logline(debug);
+    if(i!=STEPS+1)return 0;++sprite_ok;return 1;
+}
 static void action(Command *c,int animate) {
-    Game before;int i,who=c->actor;char b[100];
+    Game before,after;int i,who=c->actor,old_selected=selected,old_discard=discard_mode,used_sprite=0;
+    const char *old_notice=notice;char b[100];
     if(!game_legal(&game,c)){notice="Cannot play/discard that card";render();return;}
-    before=game;
-    if(animate)animate_card(c->card,c->slot,c->actor);
-    if(quit)return;
-    game_apply(&game,c);audio_play("deal");
+    before=game;after=game;if(!game_apply(&after,c))return;
+    if(animate&&!use_bobs&&sprite_ready){
+        /* Prepare the full-quality final frame before movement. A third buffer
+           keeps it protected while the original hand is removed from view. */
+        game=after;selected=0;discard_mode=0;
+        notice="Click: play   Right click/D: discard   N:new S:save L:load Esc:exit";
+        render_into(1,1,0);
+        i=presenter_reserve_back();
+        game=before;selected=old_selected;discard_mode=old_discard;notice=old_notice;
+        if(i)used_sprite=animate_card_sprite(c->card,c->slot,c->actor);
+        else{++sprite_failed;logline("SPRITE2 final-frame reservation failed; BOB fallback");}
+        if(!used_sprite)presenter_cancel_reserved();
+    }
+    if(animate&&!used_sprite&&!quit){
+        /* A failed sprite setup may leave rp on the prepared endpoint. The
+           BOB cache must always begin with the currently displayed old game. */
+        presenter_wait_display();rp.BitMap=presenter_front_bitmap();
+        if(!bob_base)bob_base=AllocBitMap(368,406,SCREEN_DEPTH,BMF_CLEAR,0);
+        if(!bob_base){logline("FAIL BOB cache allocation");++bob_failed;quit=1;}
+        else animate_card_bob(c->card,c->slot,c->actor);
+    }
+    if(quit){card_motion_finish();sprite_active=0;presenter_cancel_reserved();return;}
+    game=after;audio_play("deal");
     if(game.result)audio_play(game.result==1?"victory":"defeat");
     else if(game.p[1-who].v[TOWER]<before.p[1-who].v[TOWER]||game.p[1-who].v[WALL]<before.p[1-who].v[WALL])audio_play("damage");
     else if(game.p[who].v[TOWER]>before.p[who].v[TOWER])audio_play("tower_up");
@@ -158,7 +224,11 @@ static void action(Command *c,int animate) {
     else for(i=0;i<3;++i)if(game.p[who].v[BRICKS+i]>before.p[who].v[BRICKS+i]){audio_play(i==0?"brick_up":i==1?"gem_up":"recruit_up");break;}
     sprintf(b,"MOVE seq=%lu actor=%d card=%d discard=%d hash=%08lx",(unsigned long)game.sequence,who,c->card,c->discard,(unsigned long)game_hash(&game));logline(b);
     discard_mode=0;selected=0;notice="Click: play   Right click/D: discard   N:new S:save L:load Esc:exit";
-    render();
+    if(used_sprite){
+        if(!presenter_show_reserved()){logline("FAIL full-quality final frame");quit=1;}
+        else{presenter_wait_display();logline("SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed");}
+        card_motion_finish();sprite_active=0;
+    }else render();
 }
 static void choose(int slot,int discard) {
     Command c;
@@ -185,7 +255,7 @@ static int make_icon(const char *path) {
     CloseLibrary(IconBase);IconBase=0;return ok?0:20;
 }
 static void cleanup(void) {
-    audio_close();if(GfxBase)WaitBlit();
+    audio_close();if(GfxBase){card_motion_close();WaitBlit();}
     if(window)CloseWindow(window);
     if(bob_base)FreeBitMap(bob_base);
     if(GfxBase)visuals_close();
@@ -204,6 +274,8 @@ int main(int argc,char **argv) {
         if(!strcmp(argv[i],"--smoke")){smoke=1;autoplay=1;}
         else if(!strcmp(argv[i],"--motion-test")){motion_test=1;autoplay=1;}
         else if(!strcmp(argv[i],"--demo"))autoplay=1;
+        else if(!strcmp(argv[i],"--bobs"))use_bobs=1;
+        else if(!strcmp(argv[i],"--sprite-proof"))sprite_proof=1;
         else if(!strcmp(argv[i],"--pal"))display_id=PAL_MONITOR_ID|HIRESLACE_KEY;
         else if(!strcmp(argv[i],"--dblpal"))display_id=DBLPALHIRESFF_KEY;
     }
@@ -229,15 +301,16 @@ int main(int argc,char **argv) {
     if(ModeNotAvailable(display_id)||!GetDisplayInfoData(0,(UBYTE *)&display,sizeof(display),DTAG_DISP,display_id)) {
         logline("FAIL selected display mode unavailable; use --pal for PAL interlace");cleanup();return 20;
     }
-    sprintf(mode_log,"MODE id=%08lx interlaced=%d pixel_ns=%d renderer=BOB double_buffer=1",display_id,!!(display.PropertyFlags&DIPF_IS_LACE),(int)display.PixelSpeed);logline(mode_log);
+    sprintf(mode_log,"MODE id=%08lx interlaced=%d pixel_ns=%d renderer=%s",display_id,!!(display.PropertyFlags&DIPF_IS_LACE),(int)display.PixelSpeed,use_bobs?"BOB":"SPRITE2 hybrid");logline(mode_log);
     screen=OpenScreenTags(0,SA_Width,SCREEN_W,SA_Height,SCREEN_H,SA_Depth,SCREEN_DEPTH,SA_DisplayID,display_id,SA_Title,(ULONG)"Arcomage HD / Amiga",SA_Quiet,TRUE,SA_ShowTitle,FALSE,SA_Type,CUSTOMSCREEN,TAG_DONE);
     if(!screen){logline("FAIL screen");cleanup();return 20;}
     for(i=0;i<256;++i)SetRGB32(&screen->ViewPort,i,(ULONG)palette[i][0]*0x01010101UL,(ULONG)palette[i][1]*0x01010101UL,(ULONG)palette[i][2]*0x01010101UL);
     window=OpenWindowTags(0,WA_CustomScreen,(ULONG)screen,WA_Left,0,WA_Top,0,WA_Width,SCREEN_W,WA_Height,SCREEN_H,WA_Borderless,TRUE,WA_Backdrop,TRUE,WA_Activate,TRUE,WA_RMBTrap,TRUE,WA_IDCMP,IDCMP_RAWKEY|IDCMP_MOUSEBUTTONS|IDCMP_MOUSEMOVE,WA_ReportMouse,TRUE,TAG_DONE);
-    bob_base=AllocBitMap(368,406,SCREEN_DEPTH,BMF_CLEAR,0);
-    if(!window||!bob_base||!presenter_init(screen)||!visuals_init()){logline("FAIL allocation or visual assets");cleanup();return 20;}
+    if(!window||!presenter_init(screen)||!visuals_init()){logline("FAIL allocation or visual assets");cleanup();return 20;}
+    if(!use_bobs)sprite_ready=card_motion_init(screen,(int)display.PixelSpeed,!!(display.PropertyFlags&DIPF_IS_LACE));
+    if(!use_bobs&&!sprite_ready){logline(card_motion_reason());use_bobs=1;}
     InitRastPort(&rp);SetFont(&rp,screen->RastPort.Font);SetDrMd(&rp,JAM1);
-    logline("SCREEN 640x512 depth8 256 colours, double buffered BOB cards 96x170");
+    logline(use_bobs?"SCREEN 640x512 depth8 256-colour cards 96x170; renderer=BOB":"SCREEN 640x512 depth8 256-colour cards 96x170; renderer=SPRITE2 with prepared sharp endpoint");
     logline(audio_init()?"AUDIO opened audio.device":"AUDIO unavailable");
     sprintf(mode_log,"MEM chip_free=%lu fast_free=%lu",AvailMem(MEMF_CHIP),AvailMem(MEMF_FAST));logline(mode_log);
     game_init(&game,1);render();audio_play("start");
@@ -263,9 +336,11 @@ int main(int argc,char **argv) {
             }
         }
         if(!game.result && (autoplay||(!hotseat&&game.turn==1)) && frames%40==0 && game_ai(&game,&c))action(&c,1);
-        if(smoke && game.sequence>=8){logline(bob_ok==8&&!bob_failed?"SMOKE PASS eight native BOB moves":"SMOKE FAIL BOB animation unavailable");quit=1;}
+        if(smoke && game.sequence>=8){
+            logline(use_bobs?(bob_ok==8&&!bob_failed?"SMOKE PASS eight native BOB moves":"SMOKE FAIL BOB animation unavailable"):(sprite_ok==8&&!sprite_failed?"SMOKE PASS eight native SPRITE2 moves and full-quality restoration":"SMOKE FAIL SPRITE2 motion unavailable"));quit=1;
+        }
         if(motion_test&&game.sequence>=1){sprintf(mode_log,"PERF render_calls=%lu render_ticks=%lu",render_calls,render_ticks);logline(mode_log);quit=1;}
         ++frames;WaitTOF();
     }
-    logline("EXIT clean");cleanup();return (smoke&&(bob_failed||game.sequence<8))||(motion_test&&(bob_failed||game.sequence<1))?20:0;
+    logline("EXIT clean");cleanup();return (smoke&&(bob_failed||game.sequence<8||(!use_bobs&&(sprite_failed||sprite_ok!=8))))||(motion_test&&(bob_failed||game.sequence<1||(!use_bobs&&sprite_ok!=1)))?20:0;
 }

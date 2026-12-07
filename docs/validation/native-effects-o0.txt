@@ -1,0 +1,4 @@
+Native EffectDump: build/effects-native-o0.txt
+SHA256: 0531a948861283c211b5e82479df6f2f5a4812892d530abe5ffe8525e26e2f02
+Comparison: node tests/compare_effects.mjs build/effects-native-o0.txt
+PASS: 6528 effect vectors match all 102 original TypeScript cards

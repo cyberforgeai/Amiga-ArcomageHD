@@ -6,7 +6,7 @@ and masked tower textures are resident in Chip RAM.
 import json
 import re
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance
 
 ROOT=Path(__file__).resolve().parents[1]
 IMG=ROOT/'upstream/assets/img'
@@ -38,6 +38,14 @@ def planar(img,depth):
             for x in range(0,w,8):
                 out.append(sum(((data[y*w+x+b]>>plane)&1)<<(7-b) for b in range(8)))
     return bytes(out)
+
+def sprite_face(img):
+    # 48 source pixels at 70 ns cover 96 DBLPAL pixels at 35 ns. The remaining
+    # 16 columns of the 64-pixel sprite are transparent. Bank zero shares BASE
+    # with the screen, so no visible palette entries need to be changed.
+    small=indexed(img.resize((48,CARD_H),Image.Resampling.BOX),BASE,True)
+    padded=Image.new('P',(64,CARD_H),0);padded.putpalette(pal_image(BASE).getpalette())
+    padded.paste(small,(0,0));return planar(padded,4)
 
 def write_masked(name,img,colors):
     rgb=Image.new('RGB',img.size,BASE[0]);rgb.paste(img,mask=img.getchannel('A'))
@@ -98,7 +106,7 @@ def main():
     quoted=r'("(?:\\.|[^"\\])*")'
     rows=re.findall(r'    \{'+quoted+r', '+quoted+r', (\d+), (\d+), (\d+), (\d+)\}',source)
     assert len(rows)==102
-    atlas=bytearray();previews=[];coverage=[]
+    atlas=bytearray();dim_atlas=bytearray();sprites=bytearray();dim_sprites=bytearray();previews=[];dim_previews=[];coverage=[]
     for i,(name,desc,kind,cost,_,_) in enumerate(rows):
         name,desc=json.loads(name),json.loads(desc);kind=int(kind)
         card=Image.new('RGB',(CARD_W,CARD_H),BASE[11]);d=ImageDraw.Draw(card)
@@ -117,10 +125,20 @@ def main():
         d.line((4,151,91,151),fill=BASE[9])
         centered(d,str(cost)+' '+('bricks','gems','recruits')[kind],154,title,BASE[2])
         q=indexed(card,colors);atlas.extend(planar(q,8));previews.append(q.convert('RGB'))
+        sprites.extend(sprite_face(q.convert('RGB')))
+        # A low-contrast, desaturated face marks insufficient resources. Render
+        # it offline so unavailable cards cost no extra runtime blits or Chip RAM.
+        washed=Image.blend(ImageEnhance.Color(q.convert('RGB')).enhance(0),Image.new('RGB',card.size,(125,130,128)),0.38)
+        dim=indexed(washed,colors);dim_atlas.extend(planar(dim,8));dim_previews.append(dim.convert('RGB'))
+        dim_sprites.extend(sprite_face(dim.convert('RGB')))
         coverage.append({'card':i,'name':name,'description_lines':len(lines),'complete':True})
     (OUT/'Cards2.bin').write_bytes(atlas)
+    (OUT/'CardsDim2.bin').write_bytes(dim_atlas)
+    (OUT/'SpriteCards2.bin').write_bytes(sprites)
+    (OUT/'SpriteCardsDim2.bin').write_bytes(dim_sprites)
     back=Image.open(IMG/'cardback.webp').resize((96,CARD_H),Image.Resampling.LANCZOS)
     (OUT/'CardBack2.bin').write_bytes(planar(indexed(back,colors),8))
+    (OUT/'SpriteBack2.bin').write_bytes(sprite_face(back.convert('RGB')))
     for color in ('red','blue'):
         roof=Image.open(IMG/f'tower_{color}.webp').resize((96,132),Image.Resampling.LANCZOS)
         write_masked('Tower'+color.title()+'2.bin',roof,colors)
@@ -130,7 +148,8 @@ def main():
     write_masked('Wall2.bin',wall,colors)
     (ROOT/'src/palette.h').write_text('/* Shared 256-colour palette; no sprite reservation. */\nstatic const unsigned char palette[256][3] = {\n'+',\n'.join('    {%d,%d,%d}'%c for c in colors)+'\n};\n')
     preview=bg.convert('RGB')
-    for slot,id in enumerate((43,87,58,42,7,6)):preview.paste(previews[id],(12+104*slot,322))
+    for slot,id in enumerate((43,87,58,42,7,6)):
+        preview.paste(dim_previews[id] if int(rows[id][3])>7 else previews[id],(12+104*slot,322))
     preview.save(ROOT/'build/card-layout-preview.png')
     (ROOT/'build/card-text-coverage.json').write_text(json.dumps(coverage,indent=2))
     print('Prepared original background, masked towers/wall and 102 complete card faces; no truncated descriptions')

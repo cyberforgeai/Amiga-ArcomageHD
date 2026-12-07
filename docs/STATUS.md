@@ -1,10 +1,37 @@
 # Native port status — 7 December 2026
 
+## Current working change
+
+The owner requested dim unaffordable cards and then a hybrid animation using two
+sprites only while a card moves, returning to the sharp 256-colour face at rest.
+The dim atlas and UI selection are implemented and the native boundary captures
+are `build/native-unaffordable-cards.png` and `build/native-affordable-boundary.png`.
+Two-sprite hybrid conversion/renderer is implemented, but the owner observed
+that the card disappears during DBLPAL movement. Allocation and timing logs
+were insufficient evidence of visible motion. Read the DMA correction below.
+
+A boundary test exposed a pre-existing native-only rule defect: `CostProbe`
+with the installed vbcc `-O1` reports exact-price deductions 2->2, 3->3 and 9->9,
+while both host GCC and native `-O0` report 2->0, 3->0 and 9->0. Direct `chg`
+works, isolating the failure to the optimized application of the cost. The
+build now compiles game.c/cards.c at -O0 and keeps presentation modules at -O1.
+Native CostProbe/CoreTest now pass, and the actual native `EffectDump` result
+(`build/effects-native-o0.txt`) matches all 6,528 upstream vectors. A real GUI
+Werewolf play also reduced recruits from exactly 9 to 0 at sequence 1.
+
+The original saved slot was backed up to `build/before-fog-existing-save.sav`
+before controlled fixtures were used; it has been restored to the Amiga and
+downloaded as `build/restored-before-sprites.sav` for byte comparison. The first
+test snapshot was read before queued input completed; its failed assertion and
+later snapshots are retained. The subsequent native log confirms Werewolf was
+played, not discarded, while its cost was not deducted in the old -O1 build.
+
 ## Authorized target
 
 Workbench application in C/asm with a private screen, 8SVX audio and an
-architecture allowing later network play. The owner changed moving cards from
-sprite pairs to BOBs, requested more colours and lower cards with complete text.
+architecture allowing later network play. The owner requested more colours and
+lower cards with complete text, first changed movement to BOBs, then requested
+two sprites only during movement with reduced quality and a sharp card at rest.
 Work remains
 in `D:\Projekty_ruzne\Amiga-ArcomageHD`; the existing shared SDK is used read-only.
 All bulk Amiga communication uses a combined 180,000 B/s paced relay.
@@ -158,3 +185,67 @@ text logs are copied to `docs/validation/` for repository readers.
 
 Final BOB binary SHA256:
 `d1c702b92952dc2c2fc680538536b686c2f8ed59f0206955d892712814759479`.
+
+## Two-sprite revision: DBLPAL DMA failure and functional fallback
+
+This revision does **not** establish working two-sprite movement in the connected
+DBLPAL mode. The owner repeatedly observed the card disappear during motion and
+reappear at the endpoint, including a ten-second midpoint hold. Earlier hybrid
+logs (`build/hybrid-motion-test.log`, `build/hybrid-smooth-smoke.log`) proved only
+allocation and cadence; they did not prove visible sprites.
+
+The renderer now explicitly binds both sprite images with `ChangeExtSpriteA`,
+sets front priority and rebuilds the screen copperlist after `VideoControl`.
+These corrections alone did not resolve the owner's observation.
+
+A read-only copper/sprite snapshot then established valid nonzero Chip RAM
+images, installed DMA pointers, sprite DMA enabled, and DBLPAL bitplane fetch
+starting at `$18`. Fresh collision reads compared the same sprite pair offscreen
+and at the midpoint after clearing stale collision data and waiting whole frames:
+
+| Control | DDFSTRT | Sprites hidden | Sprites at midpoint |
+|---|---:|---:|---:|
+| DBLPAL 640×512, 8 planes | `$18` | `$8021` | `$8021` |
+| PAL 640×512 interlaced, 8 planes | `$38` | `$8021` | `$8265` |
+
+Bits 2 and 6 represent pair 2/3 versus odd/even bitplanes. They appear in the PAL
+control and are absent in DBLPAL. This corroborates the user's observation and
+the overlapping DMA fetch window. The tests read CLXDAT (which clears it); they
+do not change collision-control registers. Snapshots are retained in
+`docs/validation/sprite-debug-dblpal.txt` and `sprite-debug-pal.txt`.
+
+`GetExtSpriteA` allocation is therefore insufficient as an availability test.
+The renderer now conservatively rejects pair 2/3 when the active DDFSTRT is below
+`$24`, and automatically uses the existing BOB path **before removing the card**.
+The selected DBLPAL mode, 256 colours and 96×170 full-text cards are preserved.
+This fallback fixes disappearing movement; it retains the earlier BOB cadence
+(roughly 12.5 intervals/s), not the requested smooth sprite cadence.
+
+DBLPAL fallback completed eight native 21-frame moves and a clean exit. A separate
+ten-second BOB midpoint hold was captured and visually inspected in
+`build/native-bob-midpoint.png`: Ruby is visibly between the hand and the target.
+This is actual bitmap evidence of the fallback, not a reconstruction of hardware
+sprites. Its hold/screenshot run is excluded from normal timing measurements.
+
+The PAL control completed eight sprite moves, each 31 positions over 30 ticks
+(0.6 seconds), maximum interval one tick, with sharp endpoint presentation.
+Physical visual assessment of PAL movement is still pending; the owner went
+offline and no further assistance was requested. The default remains DBLPAL.
+After task termination only Workbench remained and free Chip RAM returned to
+1,746,904 bytes. Logs are retained under `docs/validation/`.
+
+Unaffordable cards are now washed out in full redraws and hover redraws. Exact
+price remains playable. The installed vbcc `-O1` cost-deduction defect is worked
+around by compiling only the rules modules at `-O0`. Final native CoreTest passes
+exact-price assertions for bricks/gems/recruits and 100 complete games. The native
+effect dump matches all 6,528 upstream vectors. The original saved slot remains
+byte-identical to its pre-test backup.
+
+Current binary SHA256:
+`dadb8645b4468ddc5865e08160278093724bcc153905aec892fe0ea3bbabe20e`.
+Current CoreTest SHA256:
+`46beb17e22ffca3f19205a4c70eb2b95c9874f93c2792100096fa09ddfa65053`.
+
+Outstanding: meet the owner's smooth two-sprite requirement while retaining the
+chosen DBLPAL display, or obtain a new display/rendering decision. The completed
+fallback is a usable interim result, not fulfillment of that remaining target.

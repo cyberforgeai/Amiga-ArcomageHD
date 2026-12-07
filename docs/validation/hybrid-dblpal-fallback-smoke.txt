@@ -1,0 +1,23 @@
+MODE id=000a9004 interlaced=0 pixel_ns=35 renderer=SPRITE2 hybrid
+bitplane fetch overlaps sprite 2/3 DMA slots; using BOBs
+SCREEN 640x512 depth8 256-colour cards 96x170; pre-rendered sharp final frame
+AUDIO opened audio.device
+MEM chip_free=722800 fast_free=122672592
+BOB frames=21 depth=8 swaps=22 elapsed_ticks=82 max_frame_ticks=5
+MOVE seq=1 actor=0 card=43 discard=0 hash=0e47faa2
+BOB frames=21 depth=8 swaps=44 elapsed_ticks=79 max_frame_ticks=5
+MOVE seq=2 actor=1 card=36 discard=0 hash=21f22fa8
+BOB frames=21 depth=8 swaps=66 elapsed_ticks=81 max_frame_ticks=5
+MOVE seq=3 actor=0 card=42 discard=0 hash=62d851c2
+BOB frames=21 depth=8 swaps=88 elapsed_ticks=78 max_frame_ticks=5
+MOVE seq=4 actor=1 card=34 discard=0 hash=0d42b4bd
+BOB frames=21 depth=8 swaps=110 elapsed_ticks=78 max_frame_ticks=5
+MOVE seq=5 actor=1 card=26 discard=1 hash=3f018556
+BOB frames=21 depth=8 swaps=132 elapsed_ticks=81 max_frame_ticks=5
+MOVE seq=6 actor=0 card=87 discard=0 hash=b742919c
+BOB frames=21 depth=8 swaps=154 elapsed_ticks=79 max_frame_ticks=5
+MOVE seq=7 actor=1 card=92 discard=0 hash=95ed0a18
+BOB frames=21 depth=8 swaps=176 elapsed_ticks=81 max_frame_ticks=5
+MOVE seq=8 actor=0 card=99 discard=0 hash=b9182d20
+SMOKE PASS eight native BOB moves
+EXIT clean

@@ -1,0 +1,38 @@
+MODE id=00029004 interlaced=1 pixel_ns=70 renderer=SPRITE2 hybrid
+SCREEN 640x512 depth8 256-colour cards 96x170; pre-rendered sharp final frame
+AUDIO opened audio.device
+MEM chip_free=720384 fast_free=121557360
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=1 actor=0 card=43 discard=0 hash=0e47faa2
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=2 actor=1 card=36 discard=0 hash=21f22fa8
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=3 actor=0 card=42 discard=0 hash=62d851c2
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=4 actor=1 card=34 discard=0 hash=0d42b4bd
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=5 actor=1 card=26 discard=1 hash=3f018556
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=6 actor=0 card=87 discard=0 hash=b742919c
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=7 actor=1 card=92 discard=0 hash=95ed0a18
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SPRITE2 images_bound=2 priority=front prepared_buffers=3 bank=0 chip_free=389840
+SPRITE2 frames=31 channels=2,3 source=48x170 output=96x170 ease=smoothstep elapsed_ticks=30 max_frame_ticks=1
+MOVE seq=8 actor=0 card=99 discard=0 hash=b9182d20
+SPRITE2 RESTORE full-resolution 96x170 256-colour frame displayed
+SMOKE PASS eight native SPRITE2 moves and full-quality restoration
+EXIT clean
