@@ -1,0 +1,22 @@
+MODE id=000a9004 interlaced=0 pixel_ns=35 renderer=BOB double_buffer=1
+SCREEN 640x512 depth8 256 colours, double buffered BOB cards 96x170
+AUDIO opened audio.device
+MEM chip_free=573360 fast_free=124395168
+BOB frames=21 depth=8 swaps=22 elapsed_ticks=81 max_frame_ticks=5
+MOVE seq=1 actor=0 card=43 discard=0 hash=3e8b5997
+BOB frames=21 depth=8 swaps=44 elapsed_ticks=79 max_frame_ticks=5
+MOVE seq=2 actor=1 card=36 discard=0 hash=995b197f
+BOB frames=21 depth=8 swaps=66 elapsed_ticks=81 max_frame_ticks=5
+MOVE seq=3 actor=0 card=42 discard=0 hash=cb4546ff
+BOB frames=21 depth=8 swaps=88 elapsed_ticks=78 max_frame_ticks=5
+MOVE seq=4 actor=1 card=34 discard=0 hash=26c99073
+BOB frames=21 depth=8 swaps=110 elapsed_ticks=78 max_frame_ticks=5
+MOVE seq=5 actor=1 card=53 discard=0 hash=5cccc863
+BOB frames=21 depth=8 swaps=132 elapsed_ticks=81 max_frame_ticks=5
+MOVE seq=6 actor=0 card=87 discard=0 hash=a35afda4
+BOB frames=21 depth=8 swaps=154 elapsed_ticks=79 max_frame_ticks=5
+MOVE seq=7 actor=1 card=92 discard=0 hash=e727d5c8
+BOB frames=21 depth=8 swaps=176 elapsed_ticks=81 max_frame_ticks=5
+MOVE seq=8 actor=0 card=89 discard=0 hash=5855d402
+SMOKE PASS eight native BOB moves
+EXIT clean

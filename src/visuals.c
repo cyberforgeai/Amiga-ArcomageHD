@@ -4,8 +4,9 @@
 #include <proto/graphics.h>
 #include <stdio.h>
 
-#define FACE_BYTES 9120UL
-#define BACKGROUND_BYTES 245760UL
+#define FACE_PLANE_BYTES (12UL*CARD_H)
+#define FACE_BYTES (FACE_PLANE_BYTES*SCREEN_DEPTH)
+#define BACKGROUND_BYTES (40960UL*SCREEN_DEPTH)
 static UBYTE *faces,*cardback,*background;
 static struct BitMap *cardstage,*red,*blue,*body,*wall;
 static UBYTE *redmask,*bluemask,*wallmask;
@@ -23,10 +24,10 @@ static UBYTE *load_fast(const char *name,ULONG bytes) {
 }
 static int load_bitmap(const char *name,struct BitMap **out,int w,int h,UBYTE **mask) {
     char path[100];FILE *f;int p,ok=1;ULONG size;
-    *out=AllocBitMap(w,h,6,BMF_CLEAR,0);if(!*out)return 0;
+    *out=AllocBitMap(w,h,SCREEN_DEPTH,BMF_CLEAR,0);if(!*out)return 0;
     size=(*out)->BytesPerRow*h;
     sprintf(path,"PROGDIR:Data/%s",name);f=fopen(path,"rb");if(!f)return 0;
-    for(p=0;p<6&&ok;++p)ok=fread((*out)->Planes[p],1,size,f)==size;
+    for(p=0;p<SCREEN_DEPTH&&ok;++p)ok=fread((*out)->Planes[p],1,size,f)==size;
     if(mask){*mask=AllocMem(size,MEMF_CHIP);if(!*mask)ok=0;else if(ok)ok=fread(*mask,1,size,f)==size;}
     if(fgetc(f)!=EOF)ok=0;fclose(f);return ok;
 }
@@ -34,7 +35,7 @@ int visuals_init(void) {
     faces=load_fast("Cards2.bin",FACE_BYTES*102);
     cardback=load_fast("CardBack2.bin",FACE_BYTES);
     background=load_fast("Background2.bin",BACKGROUND_BYTES);
-    cardstage=AllocBitMap(CARD_W,CARD_H,4,BMF_CLEAR,0);
+    cardstage=AllocBitMap(CARD_W,CARD_H,SCREEN_DEPTH,BMF_CLEAR,0);
     return faces&&cardback&&background&&cardstage&&
         load_bitmap("TowerRed2.bin",&red,96,132,&redmask)&&
         load_bitmap("TowerBlue2.bin",&blue,96,132,&bluemask)&&
@@ -47,16 +48,19 @@ void visuals_background(struct RastPort *rp) {
 void visuals_background_rows(struct RastPort *rp,int first,int rows) {
     int p,y;ULONG stride=rp->BitMap->BytesPerRow;
     WaitBlit();
-    for(p=0;p<6;++p) {
+    for(p=0;p<SCREEN_DEPTH;++p){
         if(stride==80)CopyMem(background+p*40960UL+first*80UL,rp->BitMap->Planes[p]+first*80UL,rows*80UL);
         else for(y=first;y<first+rows;++y)CopyMem(background+p*40960UL+y*80UL,rp->BitMap->Planes[p]+y*stride,80);
     }
 }
 void visuals_card(struct RastPort *rp,int id,int x,int y) {
+    visuals_prepare_card(id);visuals_blit_card(rp,x,y);
+}
+void visuals_prepare_card(int id) {
     int p;UBYTE *source=id<0?cardback:faces+id*FACE_BYTES;
-    WaitBlit();for(p=0;p<4;++p)CopyMem(source+p*2280UL,cardstage->Planes[p],2280);
-    /* A 4-plane card does not replace the two upper planes of the 6-plane scene. */
-    SetAPen(rp,0);RectFill(rp,x,y,x+CARD_W-1,y+CARD_H-1);
+    WaitBlit();for(p=0;p<SCREEN_DEPTH;++p)CopyMem(source+p*FACE_PLANE_BYTES,cardstage->Planes[p],FACE_PLANE_BYTES);
+}
+void visuals_blit_card(struct RastPort *rp,int x,int y) {
     BltBitMapRastPort(cardstage,0,0,rp,x,y,CARD_W,CARD_H,0xc0);WaitBlit();
 }
 void visuals_tower(struct RastPort *rp,int player,int value,int x,int baseline) {

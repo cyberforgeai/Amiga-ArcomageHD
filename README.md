@@ -10,19 +10,30 @@ the web application's presentation and options. The game rules include all
 tower/resource victories and draws. Play against a simple one-ply CPU opponent
 or in local hotseat mode.
 
-The application runs alongside Workbench on its own PAL 640×512 interlaced,
-64-colour screen (this mode was chosen by the project owner).
-Static graphics use OS bitmap/blitter operations. Each moving card uses **two
-attached 64-pixel AGA sprites**, allocated separately as sprites 2 and 3.
-The OS retains control; other screens and tasks remain available.
-Audio uses `audio.device` and preloaded uncompressed signed 8-bit mono 8SVX samples.
+The application runs alongside Workbench on its own **DBLPAL 640×512
+non-interlaced, 256-colour screen**. The connected Amiga's Workbench was measured
+using this same mode (`0x000A9004`) with a larger overscan area. It requires a
+monitor/video chain that accepts DBLPAL; an RGB connector alone does not establish
+compatibility. `--pal` explicitly selects the older PAL interlaced mode.
+Graphics use OS bitmap/blitter operations. Moving cards are **BOBs**, restored
+from a cache of their path. Two `ScreenBuffer` images alternate; drawing waits
+for the safe notification and switching respects the display notification.
+No card uses hardware sprites. The OS retains control; other screens and tasks
+remain available. Audio uses `audio.device` and mono signed 8-bit 8SVX samples.
 
 Each of the 102 card faces contains its full name, illustration, full effect and
 resource cost. The layout uses the original background, red/blue tower roofs,
 stone tower bodies and textured walls. Tower height follows its game value.
-Cards use the upstream Roboto Condensed font rendered during conversion; this
-does not require installing a font on Amiga. Hover lifts a card and tower height
-changes animate separately from the card sprites.
+Cards are 96×170 pixels, reduced from 96×190 while keeping all descriptions and
+the same font size. They use the upstream Roboto Condensed font rendered during
+conversion, requiring no font installation on Amiga. Hover lifts a card. Tower
+height updates directly; repeated interpolation was removed to reduce delays.
+
+Intro music and effects have separate Paula channels. PCM masters are kept in
+Fast RAM and copied into bounded Chip RAM playback buffers. Writes longer than
+131,070 bytes are split into queued requests so the introduction is not truncated
+by Paula's 16-bit word-length register. On a single available channel, the intro
+is preserved and short effects are skipped until it finishes.
 
 ## Run
 
@@ -38,7 +49,7 @@ the application by double-clicking its icon. `Data/` must be beside the executab
 
 | Input | Action |
 |---|---|
-| Hover a card | Show its full name and effect |
+| Hover a card | Raise and select it; all descriptions remain on the cards |
 | Left click / 1–6 / Return | Play card / play selected card |
 | Right click / D then select | Discard |
 | Shift + 1–6 | Discard that card |
@@ -47,9 +58,16 @@ the application by double-clicking its icon. `Data/` must be beside the executab
 | S / L | Save / load `PROGDIR:Arcomage.sav` |
 | Esc / Q | Exit and return to Workbench |
 
-`--smoke` plays eight animated moves and exits; failure to obtain sprites is an
-error. `--demo` enables autoplay. `CoreTest` runs the portable core tests on Amiga.
+`--smoke` plays eight BOB moves and exits; failing to complete them is an error.
+`--demo` enables autoplay. `CoreTest` runs the portable core tests on Amiga.
 `--audio-test` checks that all 15 samples load and that three device writes finish.
+`--dblpal` explicitly selects the default non-interlaced mode; it can be combined
+with `--smoke` or `--demo`. Unavailable display modes fail without opening a screen.
+`DisplayProbe` reports the current Workbench mode and DBLPAL properties without
+changing the display or preferences.
+`--motion-test` profiles the same seeded first move; timing logs use 50 ticks/s.
+`--intro-test` starts an effect one second into the introduction and checks that
+both channels complete while preserving the full intro duration.
 
 ## Build
 
@@ -87,14 +105,13 @@ games, rejects stale commands and roundtrips the portable save representation.
 Native evidence, including initial failures and corrections, is described in
 [docs/STATUS.md](docs/STATUS.md).
 
-Card faces use 16 colours; the scene has an additional 32 colours, while a copy
-of the card palette is reserved for attached sprites. The larger background and
-card atlases stay in Fast RAM; Chip RAM contains the screen, back buffer, small
-blitter staging images and playback buffers.
+Scene and cards share a 256-entry palette with no sprite reservation. Background
+and card atlases stay in Fast RAM. Chip RAM contains two screen buffers, a bounded
+BOB path cache, blitter staging images and two audio playback buffers.
 There is no localization, tavern/settings UI or web game's AI port yet. Fonts are
 the system font for live counters and the original condensed font on cards.
 This version uses C; assembly optimization should follow a
-measured bottleneck. AGA sprites and the blitter perform the graphics acceleration.
+measured bottleneck. The blitter performs the graphics acceleration.
 
 Network play is planned, not implemented. The portable core already accepts
 validated `Command` values with a sequence, player, hand slot, expected card and

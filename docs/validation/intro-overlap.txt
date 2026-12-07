@@ -1,0 +1,1 @@
+AUDIO INTRO PASS lanes=2 elapsed_ticks=474 (effect played after 50 ticks)

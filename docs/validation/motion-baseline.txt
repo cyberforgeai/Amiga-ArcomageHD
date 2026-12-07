@@ -1,0 +1,8 @@
+MODE id=000a9004 interlaced=0 pixel_ns=35 renderer=BOB double_buffer=1
+SCREEN 640x512 depth8 256 colours, double buffered BOB cards 96x170
+AUDIO opened audio.device
+MEM chip_free=314584 fast_free=125078520
+BOB frames=21 depth=8 swaps=22 elapsed_ticks=171 max_frame_ticks=38
+MOVE seq=1 actor=0 card=43 discard=0 hash=3e8b5997
+PERF render_calls=8 render_ticks=305
+EXIT clean

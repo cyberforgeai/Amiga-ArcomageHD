@@ -33,7 +33,7 @@ def main():
         target=out/(src.stem+'.8svx')
         target.write_bytes(b'FORM'+struct.pack('>I',len(body))+body)
         manifest['sounds'].append({'file':target.name,'samples':len(pcm),'rate':22050,'source_sha256':hashlib.sha256(src.read_bytes()).hexdigest(),'sha256':hashlib.sha256(target.read_bytes()).hexdigest()})
-    manifest['screen']={'width':640,'height':512,'depth':6,'interlaced':True}
+    manifest['screen']={'width':640,'height':512,'depth':8,'mode':'DBLPAL High Res No Flicker','display_id':'0x000A9004','interlaced':False,'renderer':'double-buffered BOB','card_width':96,'card_height':170}
     manifest['visuals']=[{'file':p.name,'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(out.glob('*2.bin'))]
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
     print('Converted original scene, 102 complete card faces and %d uncompressed mono 22050 Hz 8SVX sounds'%len(manifest['sounds']))
